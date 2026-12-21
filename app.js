@@ -117,6 +117,15 @@ function renderPriceComparator() {
   $('#price-offers').innerHTML = `${lockNotice}<div class="price-offer-grid">${priceOffers.map((offer, index) => `<article class="price-offer"><h3>Offre ${index + 1}</h3><label>Nombre d’articles<input data-price-field="count" data-offer="${index}" type="number" inputmode="decimal" min="1" step="1" required value="${offer.count}"></label><label>Poids ou volume par article<span class="content-input"><input data-price-field="content" data-offer="${index}" type="text" inputmode="decimal" placeholder="ex. 125" value="${escapeHtml(String(offer.content))}"><select data-price-field="unit" data-offer="${index}">${units(offer)}</select></span></label><label>Prix payé (€)<input data-price-field="price" data-offer="${index}" type="text" inputmode="decimal" placeholder="ex. 4,80" value="${escapeHtml(String(offer.price))}"></label><div class="price-result" aria-live="polite"><span>Prix équivalent</span><div>${priceResult(offer)}</div></div></article>`).join('')}</div>`;
   renderPriceHistory();
 }
+function setItemBought(item, bought) {
+  if (!item) return;
+  item.bought = bought;
+  const catalogItem = item.catalogId
+    ? state.catalog.find((entry) => entry.id === item.catalogId)
+    : state.catalog.find((entry) => entry.text.toLocaleLowerCase() === item.text.toLocaleLowerCase());
+  if (catalogItem) catalogItem.selected = !bought;
+  save();
+}
 function itemRow(item, bought) {
   return `<div class="item-row${bought ? ' bought-row' : ''}"><input class="item-checkbox" data-id="${item.id}" aria-label="${bought ? 'Remettre' : 'Marquer comme acheté'} : ${escapeHtml(item.text)}" type="checkbox" ${bought ? 'checked' : ''}><span class="course-name" data-id="${item.id}">${escapeHtml(item.text)}</span><input class="note-text" data-id="${item.id}" aria-label="Précision pour ${escapeHtml(item.text)}" value="${escapeHtml(item.note || '')}"></div>`;
 }
@@ -150,7 +159,7 @@ function render() {
 $('#add-left').onclick = () => addItems('left');
 $('#add-right').onclick = () => addItems('right');
 $('#items-input').onkeydown = (event) => { if (event.key === 'Enter') { event.preventDefault(); addItems(); } };
-$('#validate-selection').onclick = () => { const selected = state.catalog.filter((item) => item.selected); state.items = selected.map((item) => ({ id: makeId(), text: item.text, note: '', bought: false })); save(); showView('courses'); };
+$('#validate-selection').onclick = () => { const selected = state.catalog.filter((item) => item.selected); state.items = selected.map((item) => ({ id: makeId(), catalogId: item.id, text: item.text, note: '', bought: false })); save(); showView('courses'); };
 $('#help-button').onclick = () => { $('#help-window').hidden = false; };
 $('#courses-help-button').onclick = () => { $('#help-window').hidden = false; };
 $('#back-to-selection').onclick = () => showView('selection');
@@ -184,8 +193,8 @@ document.addEventListener('change', (event) => {
     const item = state.items.find((entry) => entry.id === event.target.dataset.id);
     if (event.target.checked) {
       event.target.closest('.item-row').classList.add('checking');
-      window.setTimeout(() => { item.bought = true; save(); }, 550);
-    } else { item.bought = false; save(); }
+      window.setTimeout(() => setItemBought(item, true), 550);
+    } else { setItemBought(item, false); }
   }
   if (event.target.classList.contains('item-text')) { const item = state.items.find((entry) => entry.id === event.target.dataset.id); const text = event.target.value.trim(); if (!text) state.items = state.items.filter((entry) => entry.id !== item.id); else item.text = text; save(); }
   if (event.target.classList.contains('note-text')) { const item = state.items.find((entry) => entry.id === event.target.dataset.id); item.note = event.target.value; save(); }
@@ -219,7 +228,7 @@ document.addEventListener('click', (event) => {
   }
   if (event.target.classList.contains('catalog-name')) { if (longPressActive) { longPressActive = false; return; } const item = state.catalog.find((entry) => entry.id === event.target.dataset.catalogId); item.selected = !item.selected; save(); }
   if (event.target.classList.contains('catalog-column-button')) { const item = state.catalog.find((entry) => entry.id === event.target.dataset.catalogId); if (item) { item.column = item.column === 'right' ? 'left' : 'right'; save(); } }
-  if (event.target.classList.contains('course-name')) { const item = state.items.find((entry) => entry.id === event.target.dataset.id); item.bought = !item.bought; save(); }
+  if (event.target.classList.contains('course-name')) { const item = state.items.find((entry) => entry.id === event.target.dataset.id); setItemBought(item, !item.bought); }
   if (event.target.classList.contains('catalog-delete')) { const item = state.catalog.find((entry) => entry.id === event.target.dataset.catalogId); if (item && window.confirm(`Supprimer « ${item.text} » ?`)) { state.catalog = state.catalog.filter((entry) => entry.id !== item.id); save(); } }
 });
 let pressTimer;
